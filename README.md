@@ -1,133 +1,86 @@
 # University Model - REST
 
-The goal of this task is to give you some practice using major Spring REST concepts.
+My solution for the Spring REST task. It is a small Spring Boot app with REST endpoints for students and courses.
 
-## Description
+## What I used
 
-Your goal is to practice using Spring REST technologies to see how they can be used to represent data.
+- Java 21
+- Spring Boot 3.4.2 (Web, Data JPA, Validation)
+- H2 database (in memory), PostgreSQL driver is also in the pom
+- Lombok
+- JUnit + MockMvc for tests
 
-You can use either the JPA, Hibernate, or Spring MVC task as a base for this task. 
-You can reuse the codebase from one of these tasks, or you can start from scratch and create a new one.
+## How to run
 
-In other words, your database layer should already be working.
-If you have decided to reuse Spring MVC, please be aware that not everything related to the UI will be needed here.
+```
+mvn spring-boot:run
+```
 
-The main goal of this assignment is to practice using the basic principles of Spring REST.
-Your solution doesn't need to support all the functionality of the JPA and Hibernate tasks; it only needs to cover the functionality described below.
+The app starts on http://localhost:8080 and uses an in-memory H2 database, so no setup is needed.
 
-## Requirements
+To use PostgreSQL set these environment variables: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `DB_DRIVER=org.postgresql.Driver`.
 
-To complete the task, follow the steps below:
+To run the tests:
 
-1. Implement CRUD endpoints for students.
-2. Implement CRUD endpoints for courses.
-3. Implement error handling using `@ControllerAdvice` or `@RestControllerAdvice`.
-4. All input DTOs must be validated using Jakarta.
+```
+mvn test
+```
 
-#### CRUD endpoints explanation
+## Endpoints
 
-For example, here is the list of endpoints that need to be implemented for students:
+Students (`/student`) and courses (`/course`) work the same way.
 
-##### GET /student
+| Method | URL | What it does |
+|--------|-----|--------------|
+| GET | `/student?page=0&size=10` | page of students (defaults: page = 0, size = 10) |
+| GET | `/student/{id}` | one student |
+| POST | `/student` | create a student |
+| PUT | `/student/{id}` | update a student |
+| DELETE | `/student/{id}` | delete a student |
 
-Returns a page of students
+The list response looks like this:
 
-Has the following request parameters:
-- size — page size. Not required. The default value is 10.
-- page — page number. Not required. The default value is 0.
-
-For example, suppose you have a total of 10 students. Here is what the request/response pairs should look like:
-
-```http request
-###
-GET {{app}}/student
-
-# response
+```json
 {
-    "content": [
-        <1>,
-        <2>,
-        <3>,
-        <4>,
-        <5>,
-        <6>,
-        <7>,
-        <8>,
-        <9>,
-        <10>,
-    ],
-    "size": 10,
-    "page": 0
-}
-
-###
-GET {{app}}/student?size=2
-
-# response
-{
-    "content": [
-        <1>,
-        <2>
-    ],
-    "size": 2,
-    "page": 0
-}
-
-###
-GET {{app}}/student?size=2&page=3
-
-# response
-{
-    "content": [
-        <7>,
-        <8>
-    ],
-    "size": 2,
-    "page": 3
-}
-
-###
-GET {{app}}/student?size=3&page=3
-
-# response
-{
-    "content": [
-        <10>
-    ],
-    "size": 3,
-    "page": 3
+  "content": [ { "id": 1, "firstName": "Ann", "lastName": "Lee", "email": "ann@mail.com", "birthDate": "2000-01-01" } ],
+  "size": 10,
+  "page": 0
 }
 ```
 
-The exact names of the fields are up to you.
-`<1>` means a student DTO with all the required for fields for a student with id = 1.
+Student body (create and update):
 
-##### GET /student/{id}
+```json
+{ "firstName": "Ann", "lastName": "Lee", "email": "ann@mail.com", "birthDate": "2000-01-01" }
+```
 
-The `id` is a required path variable. It must return the same DTO as in the previous example.
-If no student with the provided `id` is found, the NOT_FOUND (404) status should be returned.
+Course body (create and update):
 
-##### POST /student
+```json
+{ "title": "Java", "description": "Intro course", "credits": 5 }
+```
 
-Accepts JSON as a body. Describe the body as a class (it can be named StudentCreateRequest, for example).
-Annotate this class using Jakarta validation annotations.
+## Status codes
 
-Calling this endpoint is equivalent to two actions:
-1. Creating a student
-2. Calling `GET /student/{id}` for a newly created student
+- 200 - ok, 201 - created, 204 - deleted
+- 400 - bad request (validation failed, broken JSON, wrong page or size)
+- 404 - student or course not found
+- 422 - can't create or update (for example the email or the course title already exists)
 
-You can either return a student DTO from this method directly or redirect to `GET /student/{id}`.
+Errors are handled in one place, `GlobalExceptionHandler` (`@RestControllerAdvice`), and look like this:
 
-If an invalid request is passed, the BAD_REQUEST (400) status should be returned.
-If a student can't be created using this request, the UNPROCESSABLE_ENTITY (422) status should be returned.
+```json
+{ "status": 404, "error": "Not Found", "message": "Student with id 5 not found", "details": [] }
+```
 
-##### PUT /student/{id}
+## Project structure
 
-The `id` is a required path variable. It accepts JSON as a body.
-Describe a separate DTO for an update request (e.g., StudentUpdateRequest) and annotate it using Jakarta.
+```
+src/main/java/edu/epam/fop/web
+  Main.java
+  common/    exceptions, error and page DTOs, GlobalExceptionHandler
+  student/   entity, repository, service, controller, DTOs
+  course/    entity, repository, service, controller, DTOs
+```
 
-If no student with this `id` exists, the the NOT_FOUND (404) status should be returned.
-If the request is invalid, the BAD_REQUEST (400) status should be returned.
-If a student cannot be updated, the UNPROCESSABLE_ENTITY (422) status should be returned.
-
-Return the student DTO with the updated fields.
+All input DTOs (`*CreateRequest`, `*UpdateRequest`) are validated with Jakarta annotations like `@NotBlank`, `@Email`, `@Min`.
